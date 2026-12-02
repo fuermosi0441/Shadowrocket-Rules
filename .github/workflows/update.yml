@@ -1,9 +1,7 @@
 name: Update Shadowrocket Rules
 
 on:
-  schedule:
-    # 每天北京时间 10:00 (UTC 02:00) 自动检查上游更新
-    - cron: "0 2 * * *"
+  # 已关闭每日定时覆盖，避免覆盖本地/仓库定制版 Shadowrocket.conf（仅保留手动按需触发）
   workflow_dispatch:
 
 permissions:
