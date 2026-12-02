@@ -101,6 +101,7 @@ def merge_proxy_groups(lingjing_pg: list[str]) -> list[str]:
     )
     adblock_line = "🛑 广告拦截 = select,REJECT,DIRECT,🚀 节点选择"
     tiktok_line = "🎵 TikTok = select,🇯🇵 日本节点,🇸🇬 狮城节点,🇺🇸 美国节点,🚀 节点选择,PROXY,DIRECT"
+    agedm_line = "🎬 AGE动漫 = select,🇭🇰 香港节点,🇸🇬 狮城节点,🇯🇵 日本节点,DIRECT,🚀 节点选择"
 
     for line in strip_empty_edges(lingjing_pg):
         stripped = line.strip()
@@ -132,13 +133,15 @@ def merge_proxy_groups(lingjing_pg: list[str]) -> list[str]:
             out.append(line)
             out.append("")
             out.append(tiktok_line)
+            out.append("")
+            out.append(agedm_line)
             continue
         out.append(line)
     return out
 
 
 def merge_rules(lingjing_rules: list[str], ddgksf_rules: list[str]) -> list[str]:
-    """Merge rules: keep LingJingMaster order, inject ddgksf ad-blocking & YouTube QUIC block at the top."""
+    """Merge rules: keep LingJingMaster order, place WeChat/BiliBili HTTPDNS whitelist before AdRules, and add AGE动漫 routing."""
     # Extract ddgksf rules that we want to merge
     ddg_quic_rules: list[str] = []
     ddg_ad_rules: list[str] = []
@@ -164,15 +167,44 @@ def merge_rules(lingjing_rules: list[str], ddgksf_rules: list[str]) -> list[str]
             url = s.split(",")[1].strip()
             ddg_extra_rules.append(f"RULE-SET,{url},🇺🇸 美国节点")
 
+    # Rules from LingJingMaster that must precede AdRules so AdRules does not intercept WeChat DNS / local traffic
+    pre_ad_rules: list[str] = []
+    remaining_lj_rules: list[str] = []
+    passed_local_block = False
+    for line in strip_empty_edges(lingjing_rules):
+        s = line.strip()
+        if not passed_local_block:
+            pre_ad_rules.append(line)
+            if s.startswith("DOMAIN-SUFFIX,ip6.arpa"):
+                passed_local_block = True
+        else:
+            remaining_lj_rules.append(line)
+
     merged: list[str] = []
-    merged.append("# === 去广告 & YouTube 屏蔽 QUIC (来自 ddgksf2013) ===")
+    merged.append("# === YouTube 屏蔽 QUIC (来自 ddgksf2013) ===")
     merged.extend(ddg_quic_rules)
+    merged.append("")
+    merged.append("# === WebRTC / 微信 / 私有网络 & B站视频调度防误杀 (优先于 AdRules) ===")
+    merged.extend(pre_ad_rules)
+    merged.append("DOMAIN-SUFFIX,httpdns.bilivideo.com,🔒 国内服务")
+    merged.append("")
+    merged.append("# === 去广告规则 (来自 ddgksf2013) ===")
     merged.extend(ddg_ad_rules)
+    merged.append("")
+    merged.append("# === AGE动漫 专属分流 (避免走 GEOIP 代理查 DNS 与漏网兜底) ===")
+    merged.append("DOMAIN-SUFFIX,wuzhoupai.com,DIRECT")
+    merged.append("DOMAIN-SUFFIX,agedm.io,🎬 AGE动漫")
+    merged.append("DOMAIN-SUFFIX,xzcs3zlph.com,🎬 AGE动漫")
+    merged.append("DOMAIN-KEYWORD,agedm,🎬 AGE动漫")
+    merged.append("DOMAIN-SUFFIX,toutiaoimg.com,🔒 国内服务")
+    merged.append("DOMAIN-SUFFIX,bdxiguaimg.com,🔒 国内服务")
+    merged.append("DOMAIN-SUFFIX,hdslb.com,🔒 国内服务")
+    merged.append("DOMAIN-SUFFIX,cache123.com,🔒 国内服务")
     merged.append("")
     merged.append("# === 分流规则 (来自 LingJingMaster + 补充媒体分流) ===")
 
     inserted_extra = False
-    for line in strip_empty_edges(lingjing_rules):
+    for line in remaining_lj_rules:
         s = line.strip()
         if not inserted_extra and "YouTube.list" in s:
             merged.append(line)
