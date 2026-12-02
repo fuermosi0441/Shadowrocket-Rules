@@ -263,6 +263,8 @@ def merge_mitm(lingjing_mitm: list[str], ddgksf_mitm: list[str]) -> list[str]:
             s = line.strip()
             if not s or s.startswith("#"):
                 continue
+            if s.startswith(("ca-passphrase", "ca-p12")):
+                continue
             if s.startswith("hostname"):
                 _, _, rhs = s.partition("=")
                 for item in parse_csv_items(rhs):
