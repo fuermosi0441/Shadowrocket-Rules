@@ -281,6 +281,80 @@ def merge_mitm(lingjing_mitm: list[str], ddgksf_mitm: list[str]) -> list[str]:
     return out
 
 
+# Portable OpenClash policies. Keep node credentials out of the generated profile.
+def sync_policies(profile: str) -> str:
+    additions = {
+        "🤖 AI 服务": [
+            "🇺🇸 美国节点",
+            "🚀 节点选择",
+            "🇯🇵 日本节点",
+            "🇸🇬 狮城节点"
+        ],
+        "📹 油管视频": [
+            "🚀 节点选择",
+            "🇭🇰 香港节点",
+            "🇯🇵 日本节点",
+            "🇺🇸 美国节点"
+        ],
+        "🐱 代码托管": [
+            "🚀 节点选择",
+            "🇭🇰 香港节点",
+            "🇸🇬 狮城节点",
+            "🇺🇸 美国节点"
+        ]
+    }
+    media = {
+        "Netflix": "🎬 Netflix = select,🇸🇬 狮城节点,🇭🇰 香港节点,🇹🇼 台湾节点,🇯🇵 日本节点,🇺🇸 美国节点,🚀 节点选择,DIRECT,PROXY",
+        "Disney": "🏰 Disney+ = select,🇸🇬 狮城节点,🇭🇰 香港节点,🇹🇼 台湾节点,🇯🇵 日本节点,🇺🇸 美国节点,🚀 节点选择,DIRECT,PROXY",
+        "HBO": "📺 HBO Max = select,🇺🇸 美国节点,🇸🇬 狮城节点,🇭🇰 香港节点,🇹🇼 台湾节点,🇯🇵 日本节点,🚀 节点选择,DIRECT,PROXY,policy-regex-filter=🇭🇰|HK|Hong|hong|香港|深港|沪港|京港|港|🇹🇼|TW|TWN|Taiwan|Taipei|taiwan|台湾|台灣|台北|台中|新北|彰化|🇸🇬|SG|Singapore|singapore|新加坡|狮城|獅城|坡",
+        "PrimeVideo": "📦 Prime Video = select,🇺🇸 美国节点,🇯🇵 日本节点,🇸🇬 狮城节点,🇭🇰 香港节点,🇹🇼 台湾节点,🚀 节点选择,DIRECT,PROXY",
+        "Spotify": "🎵 Spotify = select,🇭🇰 香港节点,🇸🇬 狮城节点,🇹🇼 台湾节点,🇯🇵 日本节点,🇺🇸 美国节点,🚀 节点选择,DIRECT,PROXY",
+        "AppleTV": "🍎 Apple TV = select,🇺🇸 美国节点,🇯🇵 日本节点,🇸🇬 狮城节点,🇭🇰 香港节点,🇹🇼 台湾节点,🚀 节点选择,DIRECT,PROXY"
+    }
+    explicit = [
+        "DOMAIN-SUFFIX,no-mad-sub.one,DIRECT",
+        "DOMAIN-SUFFIX,antigravity.google,🤖 AI 服务",
+        "DOMAIN-SUFFIX,antigravity-pa.googleapis.com,🤖 AI 服务",
+        "DOMAIN-SUFFIX,cloudcode-pa.googleapis.com,🤖 AI 服务",
+        "DOMAIN-SUFFIX,daily-cloudcode-pa.sandbox.googleapis.com,🤖 AI 服务",
+        "DOMAIN-KEYWORD,antigravity,🤖 AI 服务",
+        "DOMAIN-SUFFIX,muse.ai,🤖 AI 服务",
+        "DOMAIN-SUFFIX,muse.app,🤖 AI 服务",
+        "DOMAIN-SUFFIX,grok.com,🤖 AI 服务",
+        "DOMAIN-SUFFIX,grok.x.ai,🤖 AI 服务",
+        "DOMAIN-SUFFIX,discomax.com,📺 HBO Max",
+        "DOMAIN-SUFFIX,hbomax.eu,📺 HBO Max",
+        "DOMAIN-SUFFIX,hboprod.com,📺 HBO Max",
+        "DOMAIN-SUFFIX,hbolacontent.net,📺 HBO Max"
+    ]
+    groups, rest = profile.split("[Rule]\n", 1)
+    rules, tail = rest.split("\n[Host]", 1)
+    names = {line.split(" = ")[0] for line in media.values()}
+    output = []
+    for line in groups.rstrip().splitlines():
+        name = line.partition(" = ")[0]
+        if name in names:
+            continue
+        if name in additions:
+            items = line.split(",")
+            missing = [item for item in additions[name] if item not in items]
+            idx = next((i for i, item in enumerate(items) if item in ("PROXY", "DIRECT", "REJECT")), len(items))
+            items[idx:idx] = missing
+            line = ",".join(items)
+        output.append(line)
+    output.extend(media.values())
+    output.extend(["", "[Rule]", *explicit])
+    for line in rules.split("\n"):
+        if line in explicit:
+            continue
+        if line.startswith("RULE-SET,"):
+            key = line.split(",")[1].split("/")[-1].removesuffix(".list")
+            if key in media:
+                line = line.split(",")[0] + "," + line.split(",")[1] + "," + media[key].split(" = ")[0]
+        output.append(line)
+    return "\n".join(output) + "\n[Host]" + tail
+
+
 def build_merged_config(
     lingjing_text: str, ddgksf_text: str, update_url: str | None = None
 ) -> str:
@@ -322,7 +396,7 @@ def build_merged_config(
         *merge_mitm(lj.get("MITM", []), ddg.get("MITM", [])),
         "",
     ]
-    return "\n".join(parts)
+    return sync_policies("\n".join(parts))
 
 
 def main() -> None:
