@@ -312,6 +312,23 @@ def sync_policies(profile: str) -> str:
         "AppleTV": "🍎 Apple TV = select,🇺🇸 美国节点,🇯🇵 日本节点,🇸🇬 狮城节点,🇭🇰 香港节点,🇹🇼 台湾节点,🚀 节点选择,DIRECT,PROXY"
     }
     explicit = [
+        "DOMAIN-SUFFIX,schwab.com,🇺🇸 美国券商",
+        "DOMAIN-SUFFIX,schwab.com.cn,🇺🇸 美国券商",
+        "DOMAIN-SUFFIX,schwab.com.hk,🇺🇸 美国券商",
+        "DOMAIN-SUFFIX,schwab.co.uk,🇺🇸 美国券商",
+        "DOMAIN-SUFFIX,tdameritrade.com,🇺🇸 美国券商",
+        "DOMAIN-SUFFIX,thinkorswim.com,🇺🇸 美国券商",
+        "DOMAIN-SUFFIX,interactivebrokers.com,🇺🇸 美国券商",
+        "DOMAIN-SUFFIX,interactivebrokers.com.hk,🇺🇸 美国券商",
+        "DOMAIN-SUFFIX,interactivebrokers.com.sg,🇺🇸 美国券商",
+        "DOMAIN-SUFFIX,interactivebrokers.co.uk,🇺🇸 美国券商",
+        "DOMAIN-SUFFIX,ibkr.com,🇺🇸 美国券商",
+        "DOMAIN-SUFFIX,fidelity.com,🇺🇸 美国券商",
+        "DOMAIN-SUFFIX,etrade.com,🇺🇸 美国券商",
+        "DOMAIN-SUFFIX,robinhood.com,🇺🇸 美国券商",
+        "DOMAIN-SUFFIX,webull.com,🇺🇸 美国券商",
+        "DOMAIN-SUFFIX,tastytrade.com,🇺🇸 美国券商",
+        "DOMAIN-SUFFIX,tradestation.com,🇺🇸 美国券商",
         "DOMAIN-SUFFIX,no-mad-sub.one,DIRECT",
         "DOMAIN-SUFFIX,antigravity.google,🤖 AI 服务",
         "DOMAIN-SUFFIX,antigravity-pa.googleapis.com,🤖 AI 服务",
@@ -342,6 +359,8 @@ def sync_policies(profile: str) -> str:
             items[idx:idx] = missing
             line = ",".join(items)
         output.append(line)
+    if not any(line.startswith("🇺🇸 美国券商 =") for line in output):
+        output.append("🇺🇸 美国券商 = select,🇭🇰 香港节点,🇸🇬 狮城节点,🇺🇸 美国节点,🚀 节点选择,DIRECT")
     output.extend(media.values())
     output.extend(["", "[Rule]", *explicit])
     for line in rules.split("\n"):
