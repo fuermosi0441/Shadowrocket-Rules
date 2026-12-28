@@ -399,6 +399,36 @@ def build_merged_config(
     return sync_policies("\n".join(parts))
 
 
+def refresh_online_rules(existing: str, upstream: str) -> str:
+    """Only refresh unambiguous URLs inside [Rule], keeping local order and policies."""
+    from urllib.parse import urlsplit
+
+    def references(text):
+        active = False
+        for index, line in enumerate(text.splitlines(keepends=True)):
+            if line.strip().startswith("["):
+                active = line.strip() == "[Rule]"
+            if not active or not line.startswith(("RULE-SET,", "DOMAIN-SET,")):
+                continue
+            kind, url, *_ = line.split(",")
+            parts = urlsplit(url)
+            if parts.scheme != "https" or parts.query or parts.fragment:
+                continue
+            path = parts.path.strip("/").split("/")
+            owner = tuple(path[:2]) if parts.hostname == "raw.githubusercontent.com" else ()
+            yield index, (kind, parts.netloc, owner, path[-1]), url
+
+    urls = {}
+    for _, key, url in references(upstream):
+        urls.setdefault(key, set()).add(url)
+    lines = existing.splitlines(keepends=True)
+    for index, key, url in references(existing):
+        options = urls.get(key, set())
+        if len(options) == 1:
+            lines[index] = lines[index].replace(url, next(iter(options)), 1)
+    return "".join(lines)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Merge Shadowrocket configs.")
     parser.add_argument(
@@ -434,7 +464,10 @@ def main() -> None:
     )
 
     merged = build_merged_config(lingjing_text, ddgksf_text, update_url=args.update_url)
-    Path(args.output).write_text(merged, encoding="utf-8")
+    output = Path(args.output)
+    if output.is_file():
+        merged = refresh_online_rules(output.read_text(encoding="utf-8"), merged)
+    output.write_text(merged, encoding="utf-8")
     print(f"Generated {args.output} ({len(merged.splitlines())} lines)")
 
 
